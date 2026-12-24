@@ -15,12 +15,13 @@ choices don't count, Chinese character by character, English, Spanish and French
 by word, accents aside, Korean syllable by syllable, spacing aside. Japanese gets
 ReazonSpeech k2 v2 (trained on Japanese TV) and SenseVoice, English NVIDIA's Parakeet TDT 0.6B v2 and
 SenseVoice, Spanish and French Parakeet TDT 0.6B v3 and Canary 180M Flash, Korean k2's
-Korean Zipformer and SenseVoice, Chinese Zipformer CTC and SenseVoice. A line is
+Korean Zipformer and SenseVoice, Chinese Zipformer CTC and SenseVoice, Russian
+Parakeet TDT 0.6B v3 and GigaAM v3. A line is
 flagged when the two agree with each other more than either agrees with Whisper,
 and differ from it by 30% or more.
 Treat agreement as a review signal: re-listen with audio.py words and decide from
 context. The models (~850 MB for Japanese, ~1 GB for English, ~900 MB for
-Spanish or French, ~320 MB for Korean) download to VoiceStudio's model cache on first use.
+Spanish or French, ~320 MB for Korean, ~860 MB for Russian) download to VoiceStudio's model cache on first use.
 """
 
 import argparse
@@ -60,6 +61,20 @@ def recogniser(kind, repo, lang):
             num_threads=8,
             sample_rate=SR,
             feature_dim=128,
+            model_type="nemo_transducer",
+            decoding_method="greedy_search",
+        )
+    if kind == "gigaam":
+        # Sber's GigaAM, a NeMo transducer trained on Russian, on 64 mel bands.
+        ga = snapshot_download(repo, cache_dir=HF_CACHE, allow_patterns=["*.onnx", "tokens.txt"])
+        return sherpa_onnx.OfflineRecognizer.from_transducer(
+            encoder=part(ga, "encoder.int8.onnx"),
+            decoder=part(ga, "decoder.onnx"),
+            joiner=part(ga, "joiner.onnx"),
+            tokens=part(ga, "tokens.txt"),
+            num_threads=8,
+            sample_rate=SR,
+            feature_dim=64,
             model_type="nemo_transducer",
             decoding_method="greedy_search",
         )

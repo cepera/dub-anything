@@ -141,3 +141,33 @@ notes](../languages/fr.md) say what to do about those. OmniVoice's length rule
 held, with takes running a few hundredths of a second past it and nine in ten
 within 0.4 s. Only the actor voice was exercised. Source-specific measurements
 stay in ignored `work/` files. It awaits a listener.
+
+<a id="finding-30"></a>
+## 30. Russian to Polish
+
+**Russian → Polish: keep per-line references.** A short single-speaker sketch
+(three exclamations, one clone) was dubbed end to end and rendered twice from the
+same script, with per-line references and without. With them the takes sounded
+cleaner (SQUIM PESQ 2.81 against 2.51, SDR 18.9 against 15.7 dB), ended nearer
+the actor (mean 0.08 against 0.17 s; without them one line needed fill's fastest
+speed) and Whisper was surer they were Polish (0.72 against 0.66); without them
+one take changed a demonstrative's case, which QA's match let pass. Likeness was a
+little higher without them (WeSpeaker 0.77 against 0.73). Three lines are too few
+for the acting correlations, so this establishes a working pipeline and a
+starting default, not an acting verdict. It awaits a listener.
+
+<a id="finding-31"></a>
+## 31. English to Polish
+
+**English → Polish: keep per-line references.** An animated comedy short (one
+part, 28 lines, two clones, much shouting) was rendered twice from the same
+script, with per-line references and without. With them the takes followed the
+actors' arousal, pitch and effort far more closely (rank correlation 0.57, 0.63
+and 0.50 against 0.16, 0.17 and 0.17), Whisper was surer they were Polish (0.84
+against 0.71) and they ended nearer the actor (mean 0.15 against 0.20 s; five
+takes more than 0.5 s early without them, two with). Without them the takes
+matched the voices a little better (WeSpeaker 0.55 against 0.47) and sounded a
+little cleaner (SQUIM PESQ 2.65 against 2.49), as for Cantonese (finding 21).
+Both first QA passes flagged four lines. Polish ran about a quarter longer than
+the English on a first draft: shortening and joining a speaker's adjacent lines
+cleared every `OVER?`. It awaits a listener.

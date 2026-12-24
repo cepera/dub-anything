@@ -2,25 +2,31 @@
 
 What differs when English is the source or the target. Everything in
 [directing guide](../directing/README.md) applies; read this beside it, and the other
-language's notes ([ja.md](ja.md), [es.md](es.md), [fr.md](fr.md), [ko.md](ko.md), [zh.md](zh.md), [yue.md](yue.md)). The code is
+language's notes ([ja.md](ja.md), [es.md](es.md), [fr.md](fr.md), [ko.md](ko.md), [zh.md](zh.md), [yue.md](yue.md), [pl.md](pl.md)). The code is
 `scripts/dubbing/languages/en.py`.
 
-## As the source: English → Japanese, English → Spanish, English → Cantonese
+## As the source: English → Japanese, English → Spanish, English → Cantonese, English → Polish
 
 - **The script.** A line keeps its original in `en`:
   `{"start": 4.3, "end": 5.9, "voice": "speaker_1", "en": "Hello.", "text": "こんにちは。"}`,
   and so do captions. The draft tags speech already in the target language
-  (`[Japanese]`, `[Spanish]`, `[Cantonese]`): keep it and caption it. `audio.py second` runs
+  (`[Japanese]`, `[Spanish]`, `[Cantonese]`, `[Polish]`): keep it and caption it. `audio.py second` runs
   Parakeet TDT 0.6B v2 and SenseVoice in English and compares them with the
   draft word by word.
 - **Casting** is as in [directing](../directing/prep-and-cast.md). English drafts come out with clean
   punctuation and phrase-length lines, but Whisper's word times run early here
   too, and the VAD merges quick exchanges into one span: snap turn changes by
   loudness.
+- **Uploaded captions.** A web video's own captions (`yt-dlp --write-subs`,
+  not the automatic ones) are often the creator's script: exact words,
+  stutters and the lines Whisper mishears in shouting (a dog command heard as a
+  name, a two-word order as an unrelated phrase). Download them with the video, keep them in the job's
+  `scratch/`, and correct the `en` from them. They can also hold narration
+  that is never spoken, which the dub doesn't need.
 - **One voice.** The dub has the actor's voice only, speaking the target
   language with the actor's English accent. The American voice is English
   only. Whether per-line references carry that accent into the takes depends
-  on the target: off into Japanese, on into Spanish and Cantonese (see the
+  on the target: off into Japanese, on into Spanish, Cantonese and Polish (see the
   target's notes for measured benefits and remaining speech errors).
 
 ## As the target

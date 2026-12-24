@@ -80,6 +80,10 @@ PAIRS = {
     # Finding 29: the takes followed the actors' delivery, which the voices alone hardly
     # did, and their English was no weaker.
     ("fr", "en"): {"line_ref": True},
+    # Finding 30: a short sketch rendered both ways (see docs/research/languages.md).
+    ("ru", "pl"): {"line_ref": True},
+    # Finding 31: an animated short rendered both ways (see docs/research/languages.md).
+    ("en", "pl"): {"line_ref": True},
 }
 for _pair in PAIRS:
     if not all(code in LANGUAGES for code in _pair):
@@ -91,7 +95,6 @@ OTHERS = {
     "de": ("German", "deu"),
     "it": ("Italian", "ita"),
     "pt": ("Portuguese", "por"),
-    "ru": ("Russian", "rus"),
     "fi": ("Finnish", "fin"),
     "sv": ("Swedish", "swe"),
 }

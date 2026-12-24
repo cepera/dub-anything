@@ -43,6 +43,8 @@ The original finding numbers also identify experiments in the language notes and
 - [20. Mandarin to English](languages.md#finding-20)
 - [21. English to Cantonese](languages.md#finding-21)
 - [29. French to English](languages.md#finding-29)
+- [30. Russian to Polish](languages.md#finding-30)
+- [31. English to Polish](languages.md#finding-31)
 
 ### [Transcription, QA and controlled trials](quality.md)
 

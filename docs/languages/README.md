@@ -2,7 +2,7 @@
 
 The directing notes for each language, on what differs with it as the source
 and as the target, are beside this file: [ja.md](ja.md), [en.md](en.md),
-[es.md](es.md), [fr.md](fr.md), [ko.md](ko.md), [zh.md](zh.md), [yue.md](yue.md). Read the job's two alongside the
+[es.md](es.md), [fr.md](fr.md), [ko.md](ko.md), [zh.md](zh.md), [yue.md](yue.md), [ru.md](ru.md), [pl.md](pl.md). Read the job's two alongside the
 [directing guide](../directing/README.md).
 
 ## Supported dubs
@@ -21,6 +21,8 @@ uses the original performance as a voice reference.
 | `en` | `es` | English → Spanish | yes |
 | `en` | `yue` | English → Cantonese | yes |
 | `fr` | `en` | French → English | yes |
+| `ru` | `pl` | Russian → Polish | yes |
+| `en` | `pl` | English → Polish | yes |
 
 For [subtitles only](../directing/subtitles.md), choose any two languages with modules.
 
