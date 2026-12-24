@@ -14,6 +14,9 @@ Git submodule; setup initializes it automatically.
 
 ## Install in order
 
+For a linear version with a check after every step, follow the
+[setup checklist](checklist.md).
+
 Choose [Windows](windows.md), [macOS](macos.md) or [Linux and WSL](linux.md).
 Keep that page open for the platform commands in steps 1, 2, 4 and 6.
 For a rented GPU use the [cloud guide](../cloud/README.md) instead.

@@ -7,7 +7,7 @@ The [agent instructions](../AGENTS.md) cover what to verify and when to involve 
 
 | Task | Start here |
 |---|---|
-| Set up a local machine | [Setup](setup/README.md) · [Windows](setup/windows.md) · [macOS](setup/macos.md) · [Linux and WSL](setup/linux.md) · [Models](setup/models.md) · [Tool environments](setup/environments.md) |
+| Set up a local machine | [Setup](setup/README.md) · [Checklist](setup/checklist.md) · [Windows](setup/windows.md) · [macOS](setup/macos.md) · [Linux and WSL](setup/linux.md) · [Models](setup/models.md) · [Tool environments](setup/environments.md) |
 | Run on a rented GPU | [Rental and consent](cloud/README.md) · [Provisioning](cloud/provisioning.md) · [Operation and teardown](cloud/operations.md) · [Watchdog and recovery](cloud/recovery.md) |
 | Direct a video | [Workflow](directing/README.md) · [Languages and pairs](languages/README.md) · [Gotchas](directing/gotchas.md) · [Parallel directing](directing/parallel.md) · [Manual commands](directing/manual.md) |
 | Prepare a script | [Prep and casting](directing/prep-and-cast.md) · [Translation and timing](directing/translate.md) · [Subtitles only](directing/subtitles.md) |
