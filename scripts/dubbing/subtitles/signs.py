@@ -120,8 +120,11 @@ def sheet(video, cand, path, w, h):
     x0, y0 = max(int(bx[0]) - pad, 0), max(int(bx[1]) - pad, 0)
     x1, y1 = min(int(bx[2]) + pad, w), min(int(bx[3]) + pad, h)
     crop = img[y0:y1, x0:x1]
-    scale = min(3.0, 500 / max(crop.shape[0], 1), 900 / max(crop.shape[1], 1))
-    crop = cv2.resize(crop, None, fx=max(scale, 1.0), fy=max(scale, 1.0), interpolation=cv2.INTER_CUBIC)
+    if crop.size:
+        scale = min(3.0, 500 / max(crop.shape[0], 1), 900 / max(crop.shape[1], 1))
+        crop = cv2.resize(crop, None, fx=max(scale, 1.0), fy=max(scale, 1.0), interpolation=cv2.INTER_CUBIC)
+    else:  # a box outside the picture (a detection at its very edge): the frame alone
+        crop = np.zeros((0, 0, 3), np.uint8)
     frame = img.copy()
     cv2.rectangle(frame, (x0, y0), (x1, y1), (0, 0, 255), 4)
     frame = cv2.resize(frame, (960, 960 * h // w))
@@ -262,7 +265,7 @@ def scan(work, video, src, tgt, w, h, fps, t0, t1):
         shot = sum(c <= t + 1e-3 for c in shot_cuts)
         if (not thumbs or thumbs[-1][0] != shot) and t + 0.5 / fps >= mids[shot]:
             thumbs.append((shot, cv2.resize(np.ascontiguousarray(img[:, :, ::-1]), (480, 480 * h // w))))
-    cands = sign_tracking.track(readings, shot_cuts, 1 / fps, t_end)
+    cands = sign_tracking.track(readings, shot_cuts, 1 / fps, t_end, h * sign_tracking.W / w)
     logo = sign_tracking.logos(cands)
     cands = [c for c in cands if id(c) not in logo]
     out = bulk_of(work) / "signs"

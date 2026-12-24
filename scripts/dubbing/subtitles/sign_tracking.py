@@ -94,8 +94,10 @@ def overlap(a, b):
     return inter / small if small > 0 else 0.0
 
 
-def track(readings, shot_cuts, step, t_end):
-    """Per-frame blocks -> candidates: one per block, over the frames of one shot that show it."""
+def track(readings, shot_cuts, step, t_end, height=H):
+    """Per-frame blocks -> candidates: one per block, over the frames of one shot that show it.
+    `height` is the picture's height in W units (H for 16:9; more for a portrait video),
+    since read_text scales both axes by the width."""
 
     def shot_of(t):
         return sum(c <= t + 1e-3 for c in shot_cuts)
@@ -146,8 +148,8 @@ def track(readings, shot_cuts, step, t_end):
                 "end": round(end, 2),
                 "text": text,
                 "frames": len(c["texts"]),
-                "box": [round(v / d, 3) for v, d in zip(c["first"], (W, H, W, H))],
-                "box_end": [round(v / d, 3) for v, d in zip(c["last"], (W, H, W, H))],
+                "box": [round(v / d, 3) for v, d in zip(c["first"], (W, height, W, height))],
+                "box_end": [round(v / d, 3) for v, d in zip(c["last"], (W, height, W, height))],
                 "seen": [round(c["first_t"], 2), round(c["seen"], 2)],
             }
         )

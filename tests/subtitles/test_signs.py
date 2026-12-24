@@ -174,3 +174,20 @@ class SetSignsTests(unittest.TestCase):
                 signs.main()
             self.assertIn("write the part's script first", str(stopped.exception))
             self.assertFalse((work / "script.json").exists())
+
+
+class PortraitSignBoxTests(unittest.TestCase):
+    def test_a_portrait_picture_keeps_its_boxes_inside_the_frame(self):
+        from dubbing.subtitles import sign_tracking
+
+        # A 9:16 picture is 960 units wide and about 1707 high: a label a fifth of the
+        # way down sits near y 341, not off the bottom of a 540-unit frame.
+        block = ("Title:", 192.0, 330.0, 768.0, 390.0)
+        readings = [(t / 2, [block]) for t in range(6)]
+        height = 1920 * sign_tracking.W / 1080
+        (cand,) = sign_tracking.track(readings, [], 0.5, 3.0, height)
+        self.assertEqual(cand["box"], [0.2, round(330 / height, 3), 0.8, round(390 / height, 3)])
+        self.assertTrue(all(0 <= v <= 1 for v in cand["box"]))
+        # A 16:9 picture keeps the units it always had.
+        (wide,) = sign_tracking.track(readings, [], 0.5, 3.0)
+        self.assertEqual(wide["box"][1], round(330 / sign_tracking.H, 3))
