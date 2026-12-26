@@ -34,7 +34,7 @@ language's notes ([ru.md](ru.md), [en.md](en.md)). The code is `scripts/dubbing/
   phrase ("Dzięki za oglądanie!"): reword it rather than re-rolling.
 - **Grammar the clone can break.** Without per-line references one take turned
   "tę" into "tą", a common colloquial form that QA's match lets pass. Read
-  `lineqa.py <part> --all` for such case endings as well as the flags.
+  `qa.py lines <part> --all` for such case endings as well as the flags.
 - **QA** compares Polish word by word, diacritics aside (Whisper writes "zolw"
   or "żółw"; `ł` counts as `l`), numbers spelled out in Polish (num2words), and
   "negation differs" counting nie, nigdy, nic, nikt, nigdzie, ani and żaden.

@@ -27,7 +27,7 @@ use the `setup-from-scratch` skill first.
   Move the `.vtt`/`.srt` files into the job's `scratch/` once it exists. They
   can hold narration that is never spoken: compare them with the audio.
 - Note the length (`ffprobe`), and look at 8-10 frames across it
-  (`$PY scripts/frames.py <out.jpg> <video> t1 t2 ...`): speakers, burned-in
+  (`$PY scripts/media.py frames <out.jpg> <video> t1 t2 ...`): speakers, burned-in
   text, credits.
 
 ## 2. Intake
@@ -37,7 +37,7 @@ use the `setup-from-scratch` skill first.
   with per-line references, then an A/B copy without them (step 6), and record
   a research finding. Tell the user.
 - **Blocks that stay original** (credits, a channel jingle): find the cut with
-  a scene change and `scripts/cuts.py --lang <src> <video> <t>`, then give every
+  a scene change and `$PY scripts/media.py cuts --lang <src> <video> <t>`, then give every
   part as `--whole A-B`.
 - **Text options:** `--signs` when the picture has text the viewer needs;
   `--captions` for burned-in captions of the speech.
@@ -52,14 +52,14 @@ use the `setup-from-scratch` skill first.
 
 ## 3. Cast
 
-- Read `bulk/logs/draft-<part>.log`. Run `$PY scripts/cast.py <part> ...`;
+- Read `bulk/logs/draft-<part>.log`. Run `$PY scripts/cast.py cluster <part> ...`;
   each cluster is one person, but one character can form several (calm and
   shouting).
 - Settle doubtful lines with frames, the uploader's captions and the dialogue.
   A short, doubtful sound (a gasp, a name, "what?") stays original.
-- Build each voice from clean clips: `voices.py spans` first, cut at loudness
-  dips (`scripts/energy.py <part> t0 t1 --step 0.1`) where the VAD merges turns,
-  `voices.py add`, then `voices.py check`: every clip must transcribe as its
+- Build each voice from clean clips: `cast.py voices spans` first, cut at loudness
+  dips (`$PY scripts/audio.py energy <part> t0 t1 --step 0.1`) where the VAD merges turns,
+  `cast.py voices add`, then `cast.py voices check`: every clip must transcribe as its
   `ref_text`, with nothing of the next line in it.
 
 ## 4. Translate and time
@@ -71,21 +71,21 @@ use the `setup-from-scratch` skill first.
 - Translate for meaning, the character's voice and running jokes; keep swears
   at the same strength and note them in `listen`. Screams, laughs and gasps
   stay original; brief originals that matter get a `captions` entry.
-- `$PY scripts/check.py <part>` and fix every `!`: join a speaker's adjacent
+- `$PY scripts/qa.py check <part>` and fix every `!`: join a speaker's adjacent
   lines when nobody speaks between them, cut fillers, prefer short words.
-  `check.py` moves windows (`edges.py --apply`): find lines by text afterwards,
+  `qa.py check` moves windows (`audio.py edges --apply`): find lines by text afterwards,
   not by start time. Never pad a `SHORT?` line.
-- Signs: write them to a JSON list and `signs.py <part> --set <file>` (OCR
+- Signs: write them to a JSON list and `media.py signs <part> --set <file>` (OCR
   environment, see `docs/setup/environments.md`), then `--preview` and look at
   every sheet. OCR misses stylised title cards: check the shot thumbnails.
-- `$PY scripts/check.py <part> --ready`.
+- `$PY scripts/qa.py check <part> --ready`.
 
 ## 5. Render and QA
 
 - The runner renders, runs QA and re-rolls. On `BLOCKED`, fix the line it
   names (shorter text) and check whether the runner is still alive by its
   PID (`pgrep -f` can match your own shell); restart `run --watch` if it exited.
-- `$PY scripts/lineqa.py <part> --all`: read every take. Accept
+- `$PY scripts/qa.py lines <part> --all`: read every take. Accept
   pronunciation-correct spellings (Polish "tępa" heard as "tempa"); reword a
   take that comes back as a stock phrase or loses meaning. Put near-misses in
   `listen` notes (they render nothing).

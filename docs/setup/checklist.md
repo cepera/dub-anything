@@ -75,8 +75,12 @@ answer at each **ask** below.
    `/mnt/c`: reading the Windows drive is many times slower.
    ```bash
    mkdir -p ~/ws && cd ~/ws
-   git clone https://github.com/swax/dub-anything.git && cd dub-anything
+   git clone <repository URL> dub-anything && cd dub-anything
    ```
+   Use the URL the user gave (a fork of theirs, or upstream
+   `https://github.com/swax/dub-anything.git`), and the branch they name
+   (`git clone -b <branch> ...`). VoiceStudio comes from the URL in
+   `.gitmodules` in step 3; don't change it.
    Videos from Windows are copied in first (`cp "/mnt/c/Users/<name>/Videos/film.mkv" ~/ws/dub-anything/videos/`),
    and the dubbed file copied back the same way.
 8. **Keep WSL running.** WSL may stop the distribution once no terminal or

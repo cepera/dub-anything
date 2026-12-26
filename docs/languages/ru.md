@@ -17,15 +17,15 @@ language's notes ([pl.md](pl.md)). The code is `scripts/dubbing/languages/ru.py`
   split between the two forms. Decide from the character and the other lines,
   and give the line a `listen` note. Polish marks the same gender
   ("chciałem" or "chciałam"), so the choice is audible in the dub.
-- **Second opinions.** `second.py` runs NVIDIA's Parakeet TDT 0.6B v3
+- **Second opinions.** `audio.py second` runs NVIDIA's Parakeet TDT 0.6B v3
   (multilingual) and Sber's GigaAM v3 transducer (Russian only, about 860 MB
   together). GigaAM writes lowercase without punctuation; the comparison
   ignores both, and `ё` is read as `е`.
 - **Hallucinations.** On silence and music Whisper writes the credits of the
   amateur subtitles it learned from ("Субтитры сделал…", "Редактор
   субтитров…") and video sign-offs ("Спасибо за просмотр", "Продолжение
-  следует"). `draft.py` flags them.
-- **Signs.** `signs.py` reads Cyrillic with PP-OCRv5's East Slavic recogniser
+  следует"). `audio.py draft` flags them.
+- **Signs.** `media.py signs` reads Cyrillic with PP-OCRv5's East Slavic recogniser
   (`ESLAV`, mobile only; PP-OCRv5 has no server model for it). Burned-in meme
   titles over a whole short are signs: translate them once for the whole part.
 - **Interjections.** A bare "О!", "Ой!" or "А?" sounds the same in Polish:
