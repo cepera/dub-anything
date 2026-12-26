@@ -13,6 +13,12 @@ Before writing any script, read [Translate and time](docs/directing/translate.md
 and the [notes for both languages](docs/languages/README.md).
 The [documentation index](docs/README.md) links setup, commands and research.
 
+Two task skills in `.agents/skills/` give the order of work in the open
+`SKILL.md` format: `setup-from-scratch` (WSL2 or Linux, the GPU driver,
+VoiceStudio, models) and `dub-video` (one local file or link, end to end).
+Harnesses that load skills from another folder can link or copy them there;
+these pages and the docs stay the source of truth.
+
 ## Your role
 
 The scripts are instruments. They produce evidence and do the heavy lifting, but

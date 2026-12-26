@@ -14,6 +14,94 @@ platform page for the same step; the checks are the same.
 (`.\vendor\VoiceStudio\.venv\Scripts\python.exe` on Windows). It exists after
 step 3.
 
+Starting from a bare machine, do step 0 first: [0A](#0a-a-windows-pc-wsl2-and-the-gpu-driver)
+for Windows with WSL2, [0B](#0b-native-linux-the-gpu-driver) for Ubuntu installed
+directly. A machine that already passes [step 1](#1-look-before-installing) skips it.
+
+## 0A. A Windows PC: WSL2 and the GPU driver
+
+Dub Anything then runs inside Ubuntu in WSL2, on the Windows NVIDIA driver. The
+steps on the Windows side need an administrator and sometimes a reboot: an
+agent inside WSL can't do them. Give the user the commands and wait for their
+answer at each **ask** below.
+
+1. **Check from where you are.** In WSL, `cat /proc/version` mentions
+   `microsoft` and `nvidia-smi` may already work: then go to step 5 below. From
+   Windows PowerShell, `wsl --status` and `wsl -l -v` show whether WSL and a
+   distribution exist (`VERSION` must be `2`).
+2. **The GPU driver goes on Windows only.** **Ask** the user to install or
+   update the current NVIDIA driver for their card (Game Ready or Studio, from
+   nvidia.com or the NVIDIA App; on a laptop, the vendor's recent driver is fine)
+   and reboot. In PowerShell, `nvidia-smi` must then show the card and a driver
+   of version 570 or newer (the CUDA 12.8 PyTorch needs it). An AMD or Intel
+   GPU: stop, see [Windows](windows.md) or the [cloud guide](../cloud/README.md).
+3. **WSL and Ubuntu.** **Ask** the user to run, in PowerShell as administrator,
+   `wsl --install -d Ubuntu-24.04`, reboot if asked, open "Ubuntu" from the
+   Start menu once and choose a Linux user name and password. That password is
+   the one `sudo` asks for later. If `wsl --install` reports that virtualization
+   is off, it must be turned on in the firmware (BIOS/UEFI) first. Already
+   installed: `wsl --update`, and `wsl --set-version <distro> 2` for a version 1
+   distribution.
+4. **Memory for WSL.** WSL gets half the PC's RAM by default. With 32 GB or
+   more it is enough; with 16 GB **ask** the user to create
+   `%UserProfile%\.wslconfig` with
+   ```ini
+   [wsl2]
+   memory=12GB
+   swap=16GB
+   ```
+   and to run `wsl --shutdown` afterwards. WSL's disk lives on the Windows
+   system drive: it needs the free space of step 1 there too (`Get-PSDrive C`).
+5. **Inside Ubuntu: never a Linux GPU driver.** Run
+   ```bash
+   nvidia-smi
+   ls /usr/lib/wsl/lib/libcuda.so*
+   ```
+   **Pass:** the same card and driver as on Windows. Do not `apt install` any
+   `nvidia-driver-*`, `nvidia-utils-*` or `cuda` package inside WSL: they
+   replace the WSL libraries and break CUDA. PyTorch brings its own CUDA
+   runtime; the CUDA toolkit isn't needed. If `nvidia-smi` is missing or fails,
+   the Windows driver is too old or WSL is version 1: back to steps 2-3, then
+   `wsl --shutdown` from PowerShell.
+6. **Base packages.** **Ask** the user to run (it needs their password):
+   ```bash
+   sudo apt update && sudo apt upgrade -y
+   sudo apt install -y git ffmpeg psmisc build-essential curl python3 python3-venv
+   ```
+   A harness that runs user commands in the session takes them as
+   `! sudo apt install ...`. To dub into Japanese, Korean or Chinese, add
+   `fonts-noto-cjk`.
+7. **Work in the Linux filesystem.** Clone under `~/` (e.g. `~/ws`), never under
+   `/mnt/c`: reading the Windows drive is many times slower.
+   ```bash
+   mkdir -p ~/ws && cd ~/ws
+   git clone https://github.com/swax/dub-anything.git && cd dub-anything
+   ```
+   Videos from Windows are copied in first (`cp "/mnt/c/Users/<name>/Videos/film.mkv" ~/ws/dub-anything/videos/`),
+   and the dubbed file copied back the same way.
+8. **Keep WSL running.** WSL may stop the distribution once no terminal or
+   command runs in it. `scripts/dub_anything.py run --watch` keeps it alive while
+   it works; for a long dub the user should leave a WSL terminal open and keep
+   the PC from sleeping. Run one backend at a time: a WSL backend on port 3900
+   also answers on Windows.
+
+Then continue with step 1.
+
+## 0B. Native Linux: the GPU driver
+
+On Ubuntu installed directly (not WSL):
+
+```bash
+nvidia-smi || ubuntu-drivers devices
+```
+
+If `nvidia-smi` fails, **ask** the user to run
+`sudo ubuntu-drivers install` (or `sudo apt install -y nvidia-driver-570`, or
+newer) and reboot; with Secure Boot on, the installer asks them to enroll a
+key at the next boot. **Pass:** `nvidia-smi` shows the card with a driver of 570
+or newer. Then install the base packages of 0A step 6, clone as in 0A step 7
+and continue with step 1.
+
 ## 1. Look before installing
 
 ```bash
@@ -32,8 +120,9 @@ df -h ~
   password, **stop and ask the user** to run it, e.g. as `! sudo apt install -y
   ffmpeg` in a harness that supports it. Continue with step 3 meanwhile; only
   the dub itself needs ffmpeg.
-- **No NVIDIA GPU on Linux:** stop and ask the user; see the
-  [cloud guide](../cloud/README.md).
+- **`nvidia-smi` missing or failing:** go back to [0A](#0a-a-windows-pc-wsl2-and-the-gpu-driver)
+  (WSL) or [0B](#0b-native-linux-the-gpu-driver) (Linux). No NVIDIA GPU at all:
+  stop and ask the user; see the [cloud guide](../cloud/README.md).
 - In WSL, keep the clone, the videos and the data under `~/`, never `/mnt/c`.
 
 Then, in the clone:
