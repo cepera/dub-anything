@@ -29,10 +29,20 @@ answer at each **ask** below.
    `microsoft` and `nvidia-smi` may already work: then go to step 5 below. From
    Windows PowerShell, `wsl --status` and `wsl -l -v` show whether WSL and a
    distribution exist (`VERSION` must be `2`).
-2. **The GPU driver goes on Windows only.** **Ask** the user to install or
-   update the current NVIDIA driver for their card (Game Ready or Studio, from
-   nvidia.com or the NVIDIA App; on a laptop, the vendor's recent driver is fine)
-   and reboot. In PowerShell, `nvidia-smi` must then show the card and a driver
+2. **The GPU driver goes on Windows only.** **Ask** the user to open PowerShell
+   as administrator (Win+X, "Terminal (Admin)") and run one command, which finds
+   the card (desktop or notebook, GeForce or RTX/Quadro), downloads NVIDIA's
+   recommended driver for it and installs it silently
+   ([`scripts/windows/install_nvidia_driver.ps1`](../../scripts/windows/install_nvidia_driver.ps1),
+   through TinyNvidiaUpdateChecker from winget):
+   ```powershell
+   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/cepera/dub-anything/main/scripts/windows/install_nvidia_driver.ps1)))
+   ```
+   (from a clone on Windows: `powershell -ExecutionPolicy Bypass -File
+   scripts\windows\install_nvidia_driver.ps1`; add `-Studio` for the Studio
+   driver, `-Force` to reinstall). It does nothing when the driver is already
+   570 or newer. Then reboot. If it fails, the driver from nvidia.com, the NVIDIA
+   App or the laptop maker's support page does the same. In PowerShell, `nvidia-smi` must then show the card and a driver
    of version 570 or newer (the CUDA 12.8 PyTorch needs it). An AMD or Intel
    GPU: stop, see [Windows](windows.md) or the [cloud guide](../cloud/README.md).
 3. **WSL and Ubuntu.** **Ask** the user to run, in PowerShell as administrator,

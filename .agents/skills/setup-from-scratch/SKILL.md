@@ -16,7 +16,11 @@ skill is the order of work and the rules that keep you out of trouble.
 2. **Step 0 only if needed:** 0A for Windows + WSL2 (driver on Windows only,
    `wsl --install -d Ubuntu-24.04`, `.wslconfig`), 0B for native Ubuntu
    (`ubuntu-drivers install`). These need the user: give them the exact
-   commands and wait.
+   commands and wait. On Windows the driver is one command in an administrator
+   PowerShell: `scripts/windows/install_nvidia_driver.ps1` (the checklist gives
+   the one-line form); it detects the card and installs silently. From inside
+   WSL you can read the result with `powershell.exe -c nvidia-smi`, but don't
+   start the installer yourself.
 3. **Clone under `~/`** (never `/mnt/c` in WSL), turn on the hooks
    (`git config core.hooksPath .githooks`).
 4. **`python3 scripts/setup.py` in the background** (5-15 min). Ask the user to
