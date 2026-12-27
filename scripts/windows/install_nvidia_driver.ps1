@@ -1,32 +1,51 @@
 # Install or update the NVIDIA driver on Windows in one step, for the card this PC has.
 #
-# Run in PowerShell as administrator (Win+X, "Terminal (Admin)"):
+# Run in PowerShell as administrator (Win+X, "Terminal (Admin)"), from a clone:
 #   powershell -ExecutionPolicy Bypass -File scripts\windows\install_nvidia_driver.ps1
-# or straight from the repository (add options after the closing parenthesis):
+# or straight from the repository (options go after the closing parenthesis):
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/cepera/dub-anything/main/scripts/windows/install_nvidia_driver.ps1)))
 #
 # It finds the NVIDIA GPU by its PCI vendor id (this works before any NVIDIA driver is
-# installed), installs TinyNvidiaUpdateChecker with winget (GPL-3.0,
-# https://github.com/HawaiiBeach/TinyNvidiaUpdateChecker; it looks the card up on
-# NVIDIA's own driver service, desktop or notebook, and runs NVIDIA's installer with
-# /s /noreboot), and checks the result with nvidia-smi. WSL2 uses this Windows driver;
-# never install a Linux NVIDIA driver inside WSL.
+# installed), downloads TinyNvidiaUpdateChecker (GPL-3.0,
+# https://github.com/HawaiiBeach/TinyNvidiaUpdateChecker; a pinned release, checked by
+# its SHA-256) and the .NET 10 Desktop Runtime it needs if missing, and lets it look the
+# card up on NVIDIA's own driver service (desktop or notebook, GeForce or RTX/Quadro) and
+# run NVIDIA's installer silently (/s /noreboot). Then it checks with nvidia-smi.
+# Everything it does goes to %TEMP%\dub-anything-nvidia\install.log.
+# WSL2 uses this Windows driver; never install a Linux NVIDIA driver inside WSL.
 #
-# Options (with -File): -Studio for the Studio driver instead of Game Ready, -Force to
-# reinstall even when the driver is new enough, -MinVersion 570 for the version Dub
-# Anything's CUDA 12.8 PyTorch needs.
+# Options: -Studio for the Studio driver instead of Game Ready, -Force to reinstall even
+# when the driver is new enough, -MinVersion 570 for the version Dub Anything's CUDA 12.8
+# PyTorch needs, -DryRun to find the card and the driver without downloading it.
 
 param(
     [switch]$Studio,
     [switch]$Force,
+    [switch]$DryRun,
     [int]$MinVersion = 570
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"  # Invoke-WebRequest is many times faster without its progress bar
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+$TnucVersion = "1.30.0"
+$TnucUrl = "https://github.com/HawaiiBeach/TinyNvidiaUpdateChecker/releases/download/v$TnucVersion/TinyNvidiaUpdateChecker.exe"
+$TnucSha256 = "63C28FDE4D8C6D2FCB1C26585D81367975457C8417974267BC204297A4C5BCAE"
+$DotnetUrl = "https://aka.ms/dotnet/10.0/windowsdesktop-runtime-win-x64.exe"
+
+$work = Join-Path $env:TEMP "dub-anything-nvidia"
+New-Item -ItemType Directory -Force -Path $work | Out-Null
+$log = Join-Path $work "install.log"
 
 function Say($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 # Throw rather than exit: run from a downloaded script block, exit would close the window.
-function Fail($text) { Write-Host "ERROR: $text" -ForegroundColor Red; throw $text }
+function Fail($text) {
+    Write-Host "ERROR: $text" -ForegroundColor Red
+    Write-Host "Log: $log" -ForegroundColor Yellow
+    try { Stop-Transcript | Out-Null } catch {}
+    throw $text
+}
 
 function Get-DriverVersion {
     # nvidia-smi ships with the driver; without a driver it is missing or fails.
@@ -34,60 +53,80 @@ function Get-DriverVersion {
     if (-not (Test-Path $smi)) { return $null }
     $out = & $smi --query-gpu=name,driver_version --format=csv,noheader 2>$null
     if ($LASTEXITCODE -ne 0 -or -not $out) { return $null }
-    $line = ($out | Select-Object -First 1).ToString()
-    $parts = $line.Split(",")
+    $parts = ($out | Select-Object -First 1).ToString().Split(",")
     return [pscustomobject]@{ Name = $parts[0].Trim(); Version = $parts[1].Trim() }
 }
 
-# 1. Administrator: NVIDIA's installer needs it, and a hidden UAC prompt would stall it.
-$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
-    [Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $admin) { Fail "Run this in PowerShell as administrator (Win+X, 'Terminal (Admin)')." }
-
-# 2. Is there an NVIDIA GPU? Vendor 10DE, whether or not a driver is installed.
-$gpus = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -like "PCI\VEN_10DE&DEV_*" -and $_.PNPClass -eq "Display" })
-if ($gpus.Count -eq 0) {
-    $all = (Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join ", "
-    Fail "No NVIDIA GPU found (display adapters: $all). Dub Anything needs NVIDIA on Windows/WSL; see docs/cloud/README.md."
-}
-foreach ($g in $gpus) {
-    $dev = ($g.DeviceID -split "&DEV_")[1].Substring(0, 4)
-    Say "NVIDIA GPU: $($g.Name) (PCI device 10DE:$dev, status $($g.Status))"
+function Test-DesktopRuntime10 {
+    $dir = Join-Path $env:ProgramFiles "dotnet\shared\Microsoft.WindowsDesktop.App"
+    return [bool](Get-ChildItem -Path $dir -Directory -Filter "10.*" -ErrorAction SilentlyContinue)
 }
 
-# 3. Already fine?
-$current = Get-DriverVersion
-if ($current) {
-    Say "Installed driver: $($current.Version) on $($current.Name)"
-    if (-not $Force -and [double]$current.Version -ge $MinVersion) {
-        Say "Driver $($current.Version) >= ${MinVersion}: nothing to do (use -Force to reinstall the latest)."
-        return
+Start-Transcript -Path $log -Append | Out-Null
+try {
+    Say "Windows $([Environment]::OSVersion.Version), PowerShell $($PSVersionTable.PSVersion)"
+
+    # 1. Administrator: NVIDIA's installer needs it, and a hidden UAC prompt would stall it.
+    $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole(
+        [Security.Principal.WindowsBuiltInRole]::Administrator)
+    if (-not $admin -and -not $DryRun) { Fail "Run this in PowerShell as administrator (Win+X, 'Terminal (Admin)')." }
+
+    # 2. Is there an NVIDIA GPU? Vendor 10DE, whether or not a driver is installed.
+    $gpus = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -like "PCI\VEN_10DE&DEV_*" -and $_.PNPClass -eq "Display" })
+    if ($gpus.Count -eq 0) {
+        $all = (Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join ", "
+        Fail "No NVIDIA GPU found (display adapters: $all). Dub Anything needs NVIDIA on Windows/WSL; see docs/cloud/README.md."
     }
-} else {
-    Say "No working NVIDIA driver yet."
-}
+    foreach ($g in $gpus) {
+        $dev = ($g.DeviceID -split "&DEV_")[1].Substring(0, 4)
+        Say "NVIDIA GPU: $($g.Name) (PCI device 10DE:$dev, status $($g.Status))"
+    }
 
-# 4. winget (App Installer) installs the tool and its .NET runtime.
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Fail "winget is missing: install 'App Installer' from the Microsoft Store (https://aka.ms/getwinget), then run this again."
-}
-Say "Installing TinyNvidiaUpdateChecker and the .NET 10 Desktop Runtime with winget"
-winget install -e --id Microsoft.DotNet.DesktopRuntime.10 --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Host
-winget install -e --id Hawaii_Beach.TinyNvidiaUpdateChecker --accept-source-agreements --accept-package-agreements --disable-interactivity | Out-Host
+    # 3. Already fine?
+    $current = Get-DriverVersion
+    if ($current) {
+        Say "Installed driver: $($current.Version) on $($current.Name)"
+        if (-not $Force -and -not $DryRun -and [double]$current.Version -ge $MinVersion) {
+            Say "Driver $($current.Version) >= ${MinVersion}: nothing to do (use -Force to reinstall the latest)."
+            return
+        }
+    } else {
+        Say "No working NVIDIA driver yet (nvidia-smi missing or failing)."
+    }
 
-$tnuc = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Links\TinyNvidiaUpdateChecker.exe"
-if (-not (Test-Path $tnuc)) {
-    $tnuc = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages"), "$env:ProgramFiles\WinGet\Packages" `
-        -Recurse -Filter TinyNvidiaUpdateChecker.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
-}
-if (-not $tnuc) { Fail "TinyNvidiaUpdateChecker.exe was not found after winget installed it." }
+    # 4. The .NET 10 Desktop Runtime that TinyNvidiaUpdateChecker runs on.
+    if (Test-DesktopRuntime10) {
+        Say ".NET 10 Desktop Runtime: present"
+    } else {
+        Say "Installing the .NET 10 Desktop Runtime (about 60 MB)"
+        $dotnet = Join-Path $work "windowsdesktop-runtime-10-win-x64.exe"
+        Invoke-WebRequest -Uri $DotnetUrl -OutFile $dotnet -UseBasicParsing
+        $sig = Get-AuthenticodeSignature $dotnet
+        if ($sig.Status -ne "Valid" -or $sig.SignerCertificate.Subject -notmatch "Microsoft") {
+            Fail "The .NET installer's signature is not a valid Microsoft one ($($sig.Status))."
+        }
+        $p = Start-Process -FilePath $dotnet -ArgumentList "/install", "/quiet", "/norestart" -Wait -PassThru
+        Say ".NET installer finished with code $($p.ExitCode)"
+        # 0 is done, 3010 is done but wants a reboot, 1638 is a newer version already there
+        if ($p.ExitCode -notin 0, 3010, 1638 -or -not (Test-DesktopRuntime10)) {
+            Fail ".NET 10 Desktop Runtime did not install (code $($p.ExitCode))."
+        }
+    }
 
-# 5. Its settings, written in advance: otherwise its first run asks three questions.
-$work = Join-Path $env:TEMP "dub-anything-nvidia"
-New-Item -ItemType Directory -Force -Path $work | Out-Null
-$config = Join-Path $work "app.config"
-$type = if ($Studio) { "sd" } else { "grd" }
-@"
+    # 5. TinyNvidiaUpdateChecker itself: a pinned release, checked before it runs.
+    $tnuc = Join-Path $work "TinyNvidiaUpdateChecker.exe"
+    if (-not (Test-Path $tnuc) -or (Get-FileHash $tnuc -Algorithm SHA256).Hash -ne $TnucSha256) {
+        Say "Downloading TinyNvidiaUpdateChecker $TnucVersion"
+        Invoke-WebRequest -Uri $TnucUrl -OutFile $tnuc -UseBasicParsing
+    }
+    $hash = (Get-FileHash $tnuc -Algorithm SHA256).Hash
+    if ($hash -ne $TnucSha256) { Fail "TinyNvidiaUpdateChecker's SHA-256 is $hash, expected $TnucSha256." }
+    Unblock-File -Path $tnuc
+
+    # 6. Its settings, written in advance: otherwise its first run asks three questions.
+    $config = Join-Path $work "app.config"
+    $type = if ($Studio) { "sd" } else { "grd" }
+    @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
   <appSettings>
@@ -98,22 +137,38 @@ $type = if ($Studio) { "sd" } else { "grd" }
 </configuration>
 "@ | Set-Content -Encoding UTF8 -Path $config
 
-# 6. Download and install the recommended driver for this card, silently.
-$tnucArgs = @("--config-override=`"$config`"", "--quiet", "--confirm-dl", "--noprompt")
-if ($Force) { $tnucArgs += "--force-dl" }
-Say "Downloading and installing the NVIDIA driver (several hundred MB; the screen may flicker)"
-$p = Start-Process -FilePath $tnuc -ArgumentList $tnucArgs -Wait -PassThru
-Say "TinyNvidiaUpdateChecker finished with code $($p.ExitCode)"
+    # 7. Find (and unless -DryRun, download and install) the recommended driver.
+    if ($DryRun) {
+        $tnucArgs = @("--config-override=`"$config`"", "--dry-run", "--noprompt")
+        Say "Looking up the driver for this card (dry run: nothing is downloaded)"
+    } else {
+        $tnucArgs = @("--config-override=`"$config`"", "--confirm-dl", "--noprompt")
+        if ($Force) { $tnucArgs += "--force-dl" }
+        Say "Downloading and installing the NVIDIA driver (about 700-900 MB; the screen may go dark for a moment)"
+    }
+    $out = Join-Path $work "tnuc-output.txt"
+    $p = Start-Process -FilePath $tnuc -ArgumentList $tnucArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
+    Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | ForEach-Object { Write-Host "    $_" }
+    Say "TinyNvidiaUpdateChecker finished with code $($p.ExitCode)"
+    if ($DryRun) { return }
 
-# 7. Check.
-Start-Sleep -Seconds 5
-$after = Get-DriverVersion
-if ($after -and [double]$after.Version -ge $MinVersion) {
-    Say "OK: driver $($after.Version) on $($after.Name)."
-    Say "Reboot Windows now, then in PowerShell run: wsl --shutdown   (WSL picks up the new driver on its next start)"
-    return
+    # 8. Check. A fresh install often needs the reboot before nvidia-smi answers.
+    Start-Sleep -Seconds 5
+    $after = Get-DriverVersion
+    if ($after -and [double]$after.Version -ge $MinVersion) {
+        Say "OK: driver $($after.Version) on $($after.Name)."
+        Say "Reboot Windows now. Afterwards, in PowerShell: wsl --shutdown, then open Ubuntu and run nvidia-smi."
+        return
+    }
+    $installed = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -like "PCI\VEN_10DE&DEV_*" -and $_.DeviceClass -eq "DISPLAY" } |
+        Select-Object -First 1
+    if ($installed) { Say "Windows lists NVIDIA driver $($installed.DriverVersion) for $($installed.DeviceName)." }
+    if ($p.ExitCode -eq 0) {
+        Say "The installer finished but nvidia-smi doesn't answer yet: reboot, then run this again to check (it does nothing if all is well)."
+        return
+    }
+    Fail "The driver did not install (code $($p.ExitCode)). Reboot and run this again; if it fails twice, install the driver from https://www.nvidia.com/drivers, the NVIDIA App, or the laptop maker's support page, and send $log."
 }
-if ($after) {
-    Fail "The driver is $($after.Version), older than $MinVersion. Reboot and run this again with -Force, or install the latest driver from https://www.nvidia.com/drivers (or the NVIDIA App)."
+finally {
+    try { Stop-Transcript | Out-Null } catch {}
 }
-Fail "nvidia-smi still doesn't work. Reboot and run this again; if it fails twice, install the driver from https://www.nvidia.com/drivers, the NVIDIA App, or the laptop maker's support page."
