@@ -74,8 +74,9 @@ answer at each **ask** below.
    `nvidia-driver-*`, `nvidia-utils-*` or `cuda` package inside WSL: they
    replace the WSL libraries and break CUDA. PyTorch brings its own CUDA
    runtime; the CUDA toolkit isn't needed. If `nvidia-smi` is missing or fails,
-   the Windows driver is too old or WSL is version 1: back to steps 2-3, then
-   `wsl --shutdown` from PowerShell.
+   the Windows driver is missing or too old, or WSL is version 1: back to
+   steps 2-3. A reboot restarts WSL with the new driver; only a driver installed
+   without one needs `wsl --shutdown` in PowerShell before WSL sees it.
 6. **Base packages.** **Ask** the user to run (it needs their password):
    ```bash
    sudo apt update && sudo apt upgrade -y

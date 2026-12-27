@@ -57,6 +57,60 @@ function Get-DriverVersion {
     return [pscustomobject]@{ Name = $parts[0].Trim(); Version = $parts[1].Trim() }
 }
 
+function Watch-Install($proc) {
+    # The tool's own console output stays visible; on top of it, a progress bar says
+    # which stage runs, and every 30 s a line goes to the screen and the log, so a long
+    # download or a silent install never looks like a hang. The tool downloads into
+    # %TEMP%\<version>\ (".part" until complete); NVIDIA's setup then unpacks into
+    # C:\NVIDIA\DisplayDriver and runs from there.
+    $start = Get-Date
+    $lastBeat = $start
+    $dlStart = $null
+    while (-not $proc.HasExited) {
+        Start-Sleep -Seconds 2
+        $now = Get-Date
+        $elapsed = "{0:mm\:ss}" -f ($now - $start)
+        $file = Get-ChildItem -Path $env:TEMP -Directory -ErrorAction SilentlyContinue |
+            Where-Object { $_.Name -match '^\d{3}\.\d{2}$' } |
+            ForEach-Object { Get-ChildItem -Path $_.FullName -File -ErrorAction SilentlyContinue } |
+            Where-Object { $_.LastWriteTime -ge $start.AddMinutes(-1) -and $_.Name -match '\.exe(\.part)?$' } |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+        $setup = Get-Process -ErrorAction SilentlyContinue | Where-Object {
+            try { $_.Path -like "C:\NVIDIA\*" -or ($file -and $_.Path -eq $file.FullName) } catch { $false } }
+        if ($setup) {
+            $stage = "Installing the driver (NVIDIA setup runs silently; the screen may go dark for a moment)"
+            $status = "elapsed $elapsed"
+            $pct = -1
+        } elseif ($file) {
+            # A file still being written reports a stale size in directory listings: read
+            # the length from an open handle that shares the file with the writer.
+            $bytes = try {
+                $fs = [IO.File]::Open($file.FullName, "Open", "Read", "ReadWrite, Delete")
+                try { $fs.Length } finally { $fs.Dispose() }
+            } catch { $file.Length }
+            if (-not $dlStart) { $dlStart = $file.CreationTime }
+            $secs = [math]::Max(1, ($now - $dlStart).TotalSeconds)
+            $speed = $bytes / 1MB / $secs  # average since the download began
+            $mb = [int]($bytes / 1MB)
+            $done = $file.Name -notlike "*.part"
+            $stage = if ($done) { "Download complete, starting the installer" } else { "Downloading the driver" }
+            # Notebook and desktop packages run 700-900 MB: the bar assumes 850.
+            $status = "$mb MB, {0:N1} MB/s, elapsed $elapsed" -f $speed
+            $pct = if ($done) { 100 } else { [math]::Min(99, [int]($mb * 100 / 850)) }
+        } else {
+            $stage = "Looking up the driver for this card"
+            $status = "elapsed $elapsed"
+            $pct = -1
+        }
+        Write-Progress -Activity "NVIDIA driver" -Status "$stage - $status" -PercentComplete $pct
+        if (($now - $lastBeat).TotalSeconds -ge 30) {
+            Write-Host "    ... $stage - $status"
+            $lastBeat = $now
+        }
+    }
+    Write-Progress -Activity "NVIDIA driver" -Completed
+}
+
 function Test-DesktopRuntime10 {
     $dir = Join-Path $env:ProgramFiles "dotnet\shared\Microsoft.WindowsDesktop.App"
     return [bool](Get-ChildItem -Path $dir -Directory -Filter "10.*" -ErrorAction SilentlyContinue)
@@ -146,9 +200,10 @@ try {
         if ($Force) { $tnucArgs += "--force-dl" }
         Say "Downloading and installing the NVIDIA driver (about 700-900 MB; the screen may go dark for a moment)"
     }
-    $out = Join-Path $work "tnuc-output.txt"
-    $p = Start-Process -FilePath $tnuc -ArgumentList $tnucArgs -Wait -PassThru -NoNewWindow -RedirectStandardOutput $out
-    Get-Content $out -ErrorAction SilentlyContinue | Where-Object { $_.Trim() } | ForEach-Object { Write-Host "    $_" }
+    $p = Start-Process -FilePath $tnuc -ArgumentList $tnucArgs -PassThru -NoNewWindow
+    $null = $p.Handle  # keeps the exit code readable after the process ends
+    Watch-Install $p
+    $p.WaitForExit()
     Say "TinyNvidiaUpdateChecker finished with code $($p.ExitCode)"
     if ($DryRun) { return }
 
@@ -157,7 +212,8 @@ try {
     $after = Get-DriverVersion
     if ($after -and [double]$after.Version -ge $MinVersion) {
         Say "OK: driver $($after.Version) on $($after.Name)."
-        Say "Reboot Windows now. Afterwards, in PowerShell: wsl --shutdown, then open Ubuntu and run nvidia-smi."
+        Say "Reboot Windows now; WSL starts afresh with it. Then open Ubuntu and run nvidia-smi."
+        Say "(Without a reboot, run wsl --shutdown instead: a WSL that was running keeps the old driver until it restarts.)"
         return
     }
     $installed = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.DeviceID -like "PCI\VEN_10DE&DEV_*" -and $_.DeviceClass -eq "DISPLAY" } |
